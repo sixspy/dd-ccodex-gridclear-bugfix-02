@@ -1,0 +1,26 @@
+[
+  {
+    "participant_key": "GEN-EAST",
+    "cert_no": "CERT-GE-2024-001",
+    "valid_from": "2024-01-01",
+    "valid_to": "2026-06-30",
+    "issuer": "华北电力交易中心",
+    "remark": "东部发电集团交易主体证书，2026-06-30 到期未续——夹具：证书过期仍过申报闸"
+  },
+  {
+    "participant_key": "GEN-WIND",
+    "cert_no": "CERT-GW-2025-007",
+    "valid_from": "2025-03-01",
+    "valid_to": "2027-03-01",
+    "issuer": "华北电力交易中心",
+    "remark": "沿江风电联营证书有效"
+  },
+  {
+    "participant_key": "LOAD-CITY",
+    "cert_no": "CERT-LC-2025-013",
+    "valid_from": "2025-09-01",
+    "valid_to": "2027-08-31",
+    "issuer": "华北电力交易中心",
+    "remark": "中心城市配售购电主体证书有效"
+  }
+]

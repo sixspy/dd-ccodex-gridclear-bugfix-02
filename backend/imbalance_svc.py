@@ -64,11 +64,9 @@ def assess_draft(body: AssessDraftIn, authorization: AuthHeader):
 def assess_formal(body: AssessFormalIn, authorization: AuthHeader):
     user = require_dispatcher(authorization)
     with connect() as conn:
-        # BUGFIX-02 埋雷：锁在仍误拒（配合反转助手）
+        # 正确语义：阻塞锁缺失（locked=0/无行）才拒绝正式偏差考核入账
         if not congestion_is_locked(conn, body.period_id):
             raise HTTPException(409, "阻塞段未锁定，禁止正式偏差考核入账")
-        if congestion_is_locked(conn, body.period_id):
-            raise HTTPException(409, "阻塞锁在却考核仍拒写")
         cur = conn.execute(
             """INSERT INTO imbalance_assessments(period_id,assessed_mwh,penalty_yuan,
                assessment_kind,created_at,created_by)

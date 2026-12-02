@@ -25,6 +25,14 @@ export function createApi(tokenRef) {
     return data;
   }
 
+  function withQuery(path, params) {
+    if (!params) return path;
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== "")
+    ).toString();
+    return qs ? `${path}?${qs}` : path;
+  }
+
   return {
     get: (p) => request(p),
     post: (p, body) => request(p, { method: "POST", body }),
@@ -38,6 +46,12 @@ export function createApi(tokenRef) {
     bids: (periodId) => request(`/api/market/bids/${periodId}`),
     dashboard: (periodId) => request(`/api/market/dashboard/${periodId}`),
     gates: () => request("/api/gates"),
+    gateOverview: () => request("/api/gates/overview"),
+    gateShadow: () => request("/api/gates/shadow"),
+    certs: () => request("/api/certificates"),
+    renewCert: (body) => request("/api/certificates/renew", { method: "POST", body }),
+    certRelease: (body) => request("/api/gates/cert-release", { method: "POST", body }),
+    certIntent: (body) => request("/api/gates/cert-intent", { method: "POST", body }),
     closeGate: (pid) => request(`/api/gates/${pid}/close`, { method: "POST" }),
     runClearing: (payload) => request("/api/clearings/run", { method: "POST", body: payload }),
     snapshots: () => request("/api/snapshots"),
@@ -49,7 +63,7 @@ export function createApi(tokenRef) {
     lockCongestion: (pid, remark) =>
       request(`/api/congestion/${pid}/lock`, { method: "POST", body: { remark } }),
     imbalance: () => request("/api/imbalance/list"),
-    audits: () => request("/api/audit/logs"),
+    audits: (params) => request(withQuery("/api/audit/logs", params || {})),
     runs: () => request("/api/clearings/runs"),
   };
 }

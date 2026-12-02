@@ -1,5 +1,5 @@
 export const unitsView = `
-<section class="view units" v-if="tab===6">
+<section class="view units" v-if="tab===7">
   <header class="view-head"><h2>发电机组</h2><p class="muted">额定、最小出力与并网节点</p></header>
   <div class="unit-cards">
     <article v-for="u in units" :key="u.id" class="unit-card" :data-fuel="u.fuel_type">

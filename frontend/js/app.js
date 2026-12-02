@@ -1,5 +1,6 @@
 import { createApi } from "./api.js";
 import { clearingBoardView } from "./views/clearing_board.js";
+import { gateView } from "./views/gate_view.js";
 import { bidCurvesView } from "./views/bid_curves.js";
 import { settlementLedgerView } from "./views/settlement_ledger.js";
 import { congestionView } from "./views/congestion_view.js";
@@ -24,7 +25,7 @@ const shellTemplate = `
       <div class="brand">
         <div class="bolt"></div>
         <h1>电力现货出清台</h1>
-        <p>边际出清 · 封存结算 · 阻塞考核</p>
+        <p>边际出清 · 封存结算 · 阻塞考核 · 证书闸</p>
       </div>
       <form @submit.prevent="login">
         <label>账号<input v-model="username" autocomplete="username"/></label>
@@ -51,6 +52,7 @@ const shellTemplate = `
       <p class="flash ok" v-if="actionOk">{{ actionOk }}</p>
       <p class="flash err" v-if="actionErr">{{ actionErr }}</p>
       ${clearingBoardView}
+      ${gateView}
       ${bidCurvesView}
       ${settlementLedgerView}
       ${congestionView}
@@ -78,6 +80,7 @@ createApp({
     const tab = ref(0);
     const nav = [
       "出清看板",
+      "申报闸",
       "申报曲线",
       "结算流水",
       "阻塞锁",
@@ -101,6 +104,10 @@ createApp({
     const units = ref([]);
     const participantRows = ref([]);
     const auditRows = ref([]);
+    const gateOverview = ref([]);
+    const shadowRows = ref([]);
+    const auditAction = ref("");
+    const renewForm = ref({ participant_key: "", cert_no: "", valid_from: "", valid_to: "" });
     const stubErr = ref("");
     const bidForm = ref({
       unit_code: "U-GAS-04",
@@ -116,8 +123,10 @@ createApp({
     const boardKpis = computed(() => {
       if (!board.value) return [];
       const snap = board.value.latest_snapshot;
+      const cert = board.value.cert_gate || {};
       return [
         { label: "申报闸", value: board.value.gate_state === "closed" ? "已关闸" : "开放" },
+        { label: "证书过期主体", value: cert.expired_subject_count ?? "—" },
         { label: "边际电价", value: snap ? snap.marginal_price : "—" },
         { label: "出清量 MWh", value: snap ? snap.total_cleared_mwh : "—" },
         { label: "快照状态", value: snap ? snap.snapshot_status : "无" },
@@ -149,6 +158,12 @@ createApp({
           unit: b.unit_code,
           fuel: b.fuel_type,
           segments: [],
+          owner_key: b.owner_key,
+          owner_name: b.owner_name,
+          cert_valid: b.cert_valid,
+          cert_expired: b.cert_expired,
+          cert_valid_to: b.cert_valid_to,
+          cert_reason_text: b.cert_reason_text,
         };
         map[b.unit_code].segments.push(b);
       }
@@ -224,6 +239,8 @@ createApp({
         loadParticipants(),
         loadAudits(),
         loadRuns(),
+        loadGateOverview(),
+        loadShadow(),
       ]);
     }
 
@@ -257,7 +274,72 @@ createApp({
       participantRows.value = (await api.participants()).items;
     }
     async function loadAudits() {
-      auditRows.value = (await api.audits()).items;
+      const params = { limit: 120 };
+      if (auditAction.value) params.action = auditAction.value;
+      auditRows.value = (await api.audits(params)).items;
+    }
+    function setAuditAction(action) {
+      auditAction.value = action;
+      loadAudits().catch((e) => flashErr(e));
+    }
+    async function loadGateOverview() {
+      gateOverview.value = (await api.gateOverview()).items;
+    }
+    async function loadShadow() {
+      shadowRows.value = (await api.gateShadow()).items;
+    }
+    async function reloadGatePage() {
+      try {
+        await Promise.all([loadGateOverview(), loadShadow(), loadAudits()]);
+        flashOk("申报闸联查已刷新");
+      } catch (e) {
+        flashErr(e);
+      }
+    }
+    async function doCertRelease(row) {
+      try {
+        const res = await api.certRelease({
+          period_id: row.period_id,
+          participant_key: row.participant_key,
+        });
+        flashOk(`证书核验放行成功：正式放行行 #${res.release_id}（${row.participant_key}）`);
+        await Promise.all([loadGateOverview(), loadAudits(), loadPeriodBoard(), loadParticipants()]);
+      } catch (e) {
+        flashErr(e);
+        await Promise.all([loadGateOverview(), loadAudits()]).catch(() => {});
+      }
+    }
+    async function doCertIntent(row) {
+      try {
+        const res = await api.certIntent({
+          period_id: row.period_id,
+          participant_key: row.participant_key,
+          unit_code: row.unit_code || null,
+        });
+        flashOk(`过期放行意图已进影子拒放表 #${res.shadow_id}，正式放行未增`);
+        await Promise.all([loadShadow(), loadGateOverview(), loadAudits()]);
+      } catch (e) {
+        flashErr(e);
+      }
+    }
+    async function doRenewCert() {
+      try {
+        const form = { ...renewForm.value };
+        const res = await api.renewCert(form);
+        flashOk(
+          `补证成功：${form.participant_key} 证书更新至 ${form.valid_to}，原子记拒放审计 ${res.audited_shadows} 条`
+        );
+        renewForm.value = { participant_key: "", cert_no: "", valid_from: "", valid_to: "" };
+        await Promise.all([
+          loadParticipants(),
+          loadGateOverview(),
+          loadShadow(),
+          loadAudits(),
+          loadPeriodBoard(),
+        ]);
+      } catch (e) {
+        flashErr(e);
+      }
     }
 
     async function doCloseGate() {
@@ -327,6 +409,7 @@ createApp({
         });
         flashOk("报价段已保存");
         await loadBids();
+        await loadGateOverview();
       } catch (e) {
         flashErr(e);
       }
@@ -406,6 +489,10 @@ createApp({
       units,
       participantRows,
       auditRows,
+      gateOverview,
+      shadowRows,
+      auditAction,
+      renewForm,
       stubErr,
       canDispatch,
       canTrade,
@@ -413,6 +500,14 @@ createApp({
       logout,
       loadPeriodBoard,
       loadBids,
+      loadAudits,
+      setAuditAction,
+      loadGateOverview,
+      loadShadow,
+      reloadGatePage,
+      doCertRelease,
+      doCertIntent,
+      doRenewCert,
       doCloseGate,
       doFormalRun,
       doTrialRun,

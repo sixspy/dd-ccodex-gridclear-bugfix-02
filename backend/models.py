@@ -40,6 +40,10 @@ TABLES = [
     "audit_logs",
     "change_history",
     "row_locks",
+    "participant_certs",
+    "gate_release_records",
+    "cert_reject_shadow",
+    "cert_gate_mutex",
 ]
 
 STUB_MODULES = ["scada_meter_bridge", "cim_topology_bridge"]

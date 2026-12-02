@@ -594,3 +594,217 @@ select {
 .compact th {
   padding: 0.4rem 0.5rem;
 }
+
+/* ============================================================
+   gridclear-bugfix-02 · 证书有效期闸（申报闸页/主体页/曲线页/看板/审计）
+   ============================================================ */
+.table-scroll {
+  overflow-x: auto;
+}
+
+.pill.cert-ok {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(45, 255, 176, 0.08);
+}
+
+.pill.cert-expired {
+  border-color: var(--danger);
+  color: var(--danger);
+  background: rgba(255, 107, 107, 0.12);
+}
+
+.pill.report-yes {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(45, 255, 176, 0.1);
+  font-weight: 700;
+}
+
+.pill.report-no {
+  border-color: var(--danger);
+  color: #fff;
+  background: var(--danger);
+  font-weight: 700;
+}
+
+.pill.gate-open {
+  border-color: var(--accent-dim);
+  color: var(--accent);
+}
+
+.pill.gate-closed {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.pill.shadow-pending {
+  border-color: var(--warn);
+  color: var(--warn);
+  background: rgba(255, 200, 87, 0.1);
+}
+
+tr.row-cert-expired {
+  background: rgba(255, 107, 107, 0.07);
+}
+
+.cert-date-expired {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.block-reason {
+  margin-top: 0.25rem;
+  max-width: 170px;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--danger);
+}
+
+.gate-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.gate-legend {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0.9rem 0;
+}
+
+.mutex-key-tag {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  background: var(--bg-deep);
+  border: 1px solid var(--border);
+  padding: 0.25rem 0.55rem;
+  border-radius: 6px;
+  word-break: break-all;
+}
+
+.section-title {
+  margin: 1.7rem 0 0.8rem;
+  font-size: 1.05rem;
+  color: var(--text);
+}
+
+.cert-renew-form {
+  margin-top: 1.5rem;
+  padding: 1rem 1.2rem 1.2rem;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.cert-renew-form h4 {
+  margin: 0 0 0.3rem;
+}
+
+.cert-renew-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.7rem;
+  align-items: end;
+  margin-top: 0.7rem;
+}
+
+.cert-renew-grid input,
+.cert-renew-grid select {
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-deep);
+  color: var(--text);
+  font-family: var(--font);
+}
+
+.date-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.cert-board-panel {
+  margin: 1rem 0;
+  padding: 1rem 1.2rem;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.cert-board-panel h3 {
+  margin: 0 0 0.8rem;
+  font-size: 1rem;
+}
+
+.cert-expired-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.9rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cert-expired-item {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0.55rem 0.75rem;
+  background: rgba(255, 107, 107, 0.07);
+  border: 1px solid rgba(255, 107, 107, 0.32);
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.cert-board-hint {
+  color: var(--warn);
+  font-size: 0.78rem;
+}
+
+.bid-card-cert-expired {
+  border-color: rgba(255, 107, 107, 0.45);
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.cert-owner {
+  font-size: 0.78rem;
+  margin: 0.2rem 0;
+}
+
+.cert-warn {
+  color: var(--danger);
+  font-size: 0.8rem;
+  margin: 0.35rem 0 0.6rem;
+}
+
+.audit-filters {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 0.8rem 0 1rem;
+}
+
+.audit-filters .btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(45, 255, 176, 0.08);
+}
+
+.audit-feed li.audit-cert-reject {
+  border-left: 3px solid var(--danger);
+  background: rgba(255, 107, 107, 0.05);
+}
+
+.audit-feed li.audit-cert-reject .audit-action {
+  color: var(--danger);
+  font-weight: 700;
+}

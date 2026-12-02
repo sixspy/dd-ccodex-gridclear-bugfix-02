@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -10,7 +11,8 @@ from models import PRODUCT, SKELETON, STUB_MODULES, TABLES
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
-DB_PATH = DATA / "gridclear.db"
+# gridclear-bugfix-02：允许并发压迫脚本/测试把库指向临时文件
+DB_PATH = Path(os.environ.get("GRIDCLEAR_DB_PATH", str(DATA / "gridclear.db")))
 FIXTURES = ROOT / "fixtures"
 FRONTEND = ROOT / "frontend"
 
@@ -206,6 +208,68 @@ CREATE TABLE IF NOT EXISTS row_locks(
   acquired_at TEXT NOT NULL,
   ttl_seconds INTEGER NOT NULL DEFAULT 300
 );
+
+-- gridclear-bugfix-02：市场主体交易证书（证书有效期栏的落库来源）
+CREATE TABLE IF NOT EXISTS participant_certs(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  participant_key TEXT NOT NULL UNIQUE,
+  cert_no TEXT NOT NULL,
+  valid_from TEXT NOT NULL,
+  valid_to TEXT NOT NULL,
+  issuer TEXT,
+  updated_by TEXT,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(participant_key) REFERENCES participants(participant_key)
+);
+
+-- gridclear-bugfix-02 写法甲：申报闸正式放行记录。
+-- 证书核验与本行写入捆同一事务；mutex_key 唯一约束保证「过期放行互斥」键下
+-- 正式放行至多一行（败方不得写正式行）。
+CREATE TABLE IF NOT EXISTS gate_release_records(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  period_id INTEGER NOT NULL,
+  participant_key TEXT NOT NULL,
+  unit_code TEXT,
+  cert_no TEXT NOT NULL,
+  cert_valid_to TEXT NOT NULL,
+  mutex_key TEXT NOT NULL UNIQUE,
+  release_kind TEXT NOT NULL DEFAULT 'formal',
+  actor TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(period_id) REFERENCES delivery_periods(id),
+  FOREIGN KEY(participant_key) REFERENCES participants(participant_key)
+);
+
+-- gridclear-bugfix-02 写法乙：过期放行意图影子拒放表。
+-- 过期意图只进本表；正式放行表在补证升正前不增。
+CREATE TABLE IF NOT EXISTS cert_reject_shadow(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  period_id INTEGER,
+  participant_key TEXT NOT NULL,
+  unit_code TEXT,
+  intent_action TEXT NOT NULL DEFAULT 'curve_release',
+  cert_no TEXT,
+  cert_valid_to TEXT,
+  reason TEXT NOT NULL,
+  shadow_status TEXT NOT NULL DEFAULT 'pending',
+  actor TEXT NOT NULL,
+  detail_json TEXT,
+  created_at TEXT NOT NULL,
+  resolved_at TEXT,
+  resolved_by TEXT,
+  FOREIGN KEY(period_id) REFERENCES delivery_periods(id),
+  FOREIGN KEY(participant_key) REFERENCES participants(participant_key)
+);
+
+-- gridclear-bugfix-02：「过期放行互斥」键段（独立键表，不与 row_locks 混用）
+CREATE TABLE IF NOT EXISTS cert_gate_mutex(
+  lock_key TEXT PRIMARY KEY,
+  kind TEXT NOT NULL DEFAULT '过期放行互斥',
+  participant_key TEXT NOT NULL,
+  period_id INTEGER,
+  holder TEXT NOT NULL,
+  acquired_at TEXT NOT NULL
+);
 """
 
 
@@ -243,6 +307,18 @@ def write_history(
            VALUES (?,?,?,?,?,?,?)""",
         (table, row_id, field, str(old), str(new), actor, now_iso()),
     )
+
+
+def append_audit_trace(
+    actor: str,
+    action: str,
+    target: str,
+    payload: dict | None = None,
+) -> None:
+    """独立事务追加审计痕（用于甲写法业务事务回滚后的拒放/败方记痕）。"""
+    with connect() as conn:
+        write_audit(conn, actor, action, target, payload or {})
+        conn.commit()
 
 
 def _load_json(name: str) -> list | dict:
@@ -344,6 +420,24 @@ def seed_participants_and_units(conn: sqlite3.Connection) -> None:
         )
 
 
+def seed_certificates(conn: sqlite3.Connection) -> None:
+    """gridclear-bugfix-02：主体证书有效期夹具（含过期主体 GEN-EAST）。"""
+    for row in _load_json("certificates.json"):
+        conn.execute(
+            """INSERT OR IGNORE INTO participant_certs(participant_key,cert_no,valid_from,valid_to,issuer,updated_by,updated_at)
+               VALUES (?,?,?,?,?,?,?)""",
+            (
+                row["participant_key"],
+                row["cert_no"],
+                row["valid_from"],
+                row["valid_to"],
+                row.get("issuer", ""),
+                "seed",
+                now_iso(),
+            ),
+        )
+
+
 def seed_bids(conn: sqlite3.Connection) -> None:
     for row in _load_json("bid_segments.json"):
         per = conn.execute(
@@ -391,6 +485,7 @@ def init_db() -> None:
         seed_users(conn)
         seed_market(conn)
         seed_participants_and_units(conn)
+        seed_certificates(conn)
         seed_bids(conn)
         seed_gate_rows(conn)
         conn.commit()
@@ -441,8 +536,9 @@ def gate_is_closed(conn: sqlite3.Connection, period_id: int) -> bool:
 
 
 def congestion_is_locked(conn: sqlite3.Connection, period_id: int) -> bool:
-    # BUGFIX-02 埋雷：锁存在性反转，已锁当未锁
+    # gridclear-bugfix-02 附带修复：锁状态判定曾被反转（locked==0 当作已锁），
+    # 导致已锁当未锁、未锁当已锁。正确语义：locked=1 才是已锁定。
     row = conn.execute(
         "SELECT locked FROM congestion_locks WHERE period_id=?", (period_id,)
     ).fetchone()
-    return bool(row and row["locked"] == 0)
+    return bool(row and row["locked"] == 1)

@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from audit_svc import router as audit_router
 from auth import router as auth_router
+from cert_svc import router as cert_router
 from clearing_svc import router as clearing_router
 from congestion_svc import router as congestion_router
 from db import FRONTEND, PRODUCT_META, dashboard_stats, init_db
@@ -34,6 +35,7 @@ for r in (
     auth_router,
     market_router,
     gates_router,
+    cert_router,
     clearing_router,
     snapshots_router,
     settlements_router,
